@@ -1,520 +1,77 @@
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const wait = (duration) => new Promise((resolve) => window.setTimeout(resolve, duration));
+'use strict';
+const toggle=document.querySelector('.menu-toggle'),nav=document.querySelector('#nav-links');
+const mobile=matchMedia('(max-width: 720px)');
+function syncMenu(){toggle.hidden=!mobile.matches;toggle.setAttribute('aria-expanded','false');nav.dataset.collapsed=String(mobile.matches);}
+syncMenu();mobile.addEventListener('change',syncMenu);
+toggle.addEventListener('click',()=>{const open=toggle.getAttribute('aria-expanded')==='true';toggle.setAttribute('aria-expanded',String(!open));nav.dataset.collapsed=String(open);});
+nav.addEventListener('click',e=>{if(e.target.closest('a')&&mobile.matches)syncMenu();});
+const filter=document.querySelector('#certFilter'),cards=[...document.querySelectorAll('.cert-card')],count=document.querySelector('#certCount');
+filter.addEventListener('change',()=>{let visible=0;cards.forEach(c=>{c.hidden=filter.value!=='all'&&c.dataset.category!==filter.value;if(!c.hidden)visible++;});count.textContent=`${visible} credential${visible===1?'':'s'}`;});
+const modal=document.querySelector('#opportunityModal'),opener=document.querySelector('#opportunityButton');
+opener.addEventListener('click',()=>{modal.showModal();opener.setAttribute('aria-expanded','true');document.body.classList.add('dialog-open');});
+modal.addEventListener('close',()=>{document.body.classList.remove('dialog-open');opener.setAttribute('aria-expanded','false');opener.focus();});
+modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();}});
+document.querySelector('#year').textContent=new Date().getFullYear();
 
-const intro = document.querySelector("#intro");
-const typewriter = document.querySelector("#typewriter");
-const focusCycle = document.querySelector("#focusCycle");
-const enterSite = document.querySelector("#enterSite");
-const careerCycle = document.querySelector("#careerCycle");
-const year = document.querySelector("#year");
-const projectCarousel = document.querySelector(".project-grid");
-const projectPrev = document.querySelector(".project-control--prev");
-const projectNext = document.querySelector(".project-control--next");
-const certFilter = document.querySelector("#certFilter");
-const certCards = Array.from(document.querySelectorAll(".cert-card"));
-const opportunityButton = document.querySelector("#opportunityButton");
-const opportunityModal = document.querySelector("#opportunityModal");
-const opportunityCloseButtons = Array.from(document.querySelectorAll("[data-opportunity-close]"));
-let projectCards = Array.from(document.querySelectorAll(".project-card"));
-let lastOpportunityFocus = null;
-let focusTimer = null;
+// Two identical groups provide a seamless, keyboard-pausable ticker loop.
+document.querySelectorAll('.ticker-track').forEach(track=>{const clone=track.firstElementChild.cloneNode(true);clone.setAttribute('aria-hidden','true');clone.querySelectorAll('a,button').forEach(el=>el.tabIndex=-1);track.append(clone);});
+const headlines=[...document.querySelectorAll('.rotating-line')];
+const slideButtons=[...document.querySelectorAll('.rotation-dot')];
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let currentHeadline=0,paused=reducedMotion.matches,headlineTimer;
+function showHeadline(index){currentHeadline=index;headlines.forEach((line,i)=>line.classList.toggle('is-active',i===index));slideButtons.forEach((button,i)=>{button.classList.toggle('active',i===index);button.setAttribute('aria-pressed',String(i===index));});}
+function syncMotion(){clearInterval(headlineTimer);document.body.classList.toggle('motion-paused',paused);if(!paused)headlineTimer=setInterval(()=>showHeadline((currentHeadline+1)%headlines.length),6500);}
+slideButtons.forEach((button,i)=>button.addEventListener('click',()=>{showHeadline(i);syncMotion();}));
+reducedMotion.addEventListener('change',event=>{paused=event.matches;syncMotion();});
+syncMotion();
 
-const focusAreas = [
-  focusCycle.textContent.trim(),
-  "Law & Legal Research",
-  "Investigations & Evidence",
-  "Privacy & Data Governance",
-];
+// Keep image errors contained while preserving the working live-site link.
+document.querySelectorAll('.site-preview img').forEach(img=>{img.addEventListener('error',()=>{img.hidden=true;const preview=img.closest('.site-preview');preview.querySelector('.preview-fallback').hidden=false;preview.classList.add('preview-unavailable');});});
 
-const careerPaths = [
-  careerCycle.textContent.trim().replace(/\s+/g, " "),
-  "I follow evidence, question assumptions, and make complex information clearer.",
-  "I consider the human consequences of how information is collected, protected, and used.",
-];
-
-year.textContent = new Date().getFullYear();
-
-const revealPortfolio = () => {
-  if (intro.classList.contains("is-hidden")) {
-    return;
+// Track the reading position independently on each timeline.
+const journeys = Array.from(document.querySelectorAll('.journey'), section => {
+  const markers = [...section.querySelectorAll('.signal')];
+  for (const marker of markers) {
+    marker.addEventListener('animationend', () => marker.classList.remove('arrival'));
   }
-
-  window.clearInterval(focusTimer);
-  document.body.classList.remove("intro-active");
-  intro.classList.add("is-hidden");
-  document.querySelector("#about-title").focus({ preventScroll: true });
-  intro.setAttribute("aria-hidden", "true");
-  intro.inert = true;
-};
-
-const rotateFocus = () => {
-  let index = 0;
-
-  focusTimer = window.setInterval(async () => {
-    if (intro.classList.contains("is-hidden")) {
-      window.clearInterval(focusTimer);
-      return;
-    }
-
-    index = (index + 1) % focusAreas.length;
-    focusCycle.classList.add("is-changing");
-    await wait(220);
-    if (intro.classList.contains("is-hidden")) {
-      window.clearInterval(focusTimer);
-      return;
-    }
-    focusCycle.textContent = focusAreas[index];
-    focusCycle.classList.remove("is-changing");
-  }, 4000);
-};
-
-const rotateCareer = () => {
-  if (reducedMotion) {
-    return;
-  }
-
-  let index = 0;
-
-  window.setInterval(async () => {
-    index = (index + 1) % careerPaths.length;
-    careerCycle.classList.add("is-changing");
-    await wait(220);
-    careerCycle.textContent = careerPaths[index];
-    careerCycle.classList.remove("is-changing");
-  }, 12000);
-};
-
-const isOpportunityDialogOpen = () => opportunityModal && !opportunityModal.hidden;
-
-const getOpportunityFocusableElements = () => {
-  if (!opportunityModal) {
-    return [];
-  }
-
-  return Array.from(
-    opportunityModal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
-  ).filter((element) => !element.disabled && element.offsetParent !== null);
-};
-
-const openOpportunityDialog = () => {
-  if (!opportunityModal || isOpportunityDialogOpen()) {
-    return;
-  }
-
-  lastOpportunityFocus = document.activeElement;
-  opportunityModal.hidden = false;
-  opportunityButton?.setAttribute("aria-expanded", "true");
-  document.body.classList.add("opportunity-dialog-open");
-  getOpportunityFocusableElements()[0]?.focus();
-};
-
-const closeOpportunityDialog = () => {
-  if (!opportunityModal || !isOpportunityDialogOpen()) {
-    return;
-  }
-
-  opportunityModal.hidden = true;
-  opportunityButton?.setAttribute("aria-expanded", "false");
-  document.body.classList.remove("opportunity-dialog-open");
-
-  if (lastOpportunityFocus instanceof HTMLElement) {
-    lastOpportunityFocus.focus();
-  }
-};
-
-opportunityButton?.addEventListener("click", openOpportunityDialog);
-
-opportunityCloseButtons.forEach((button) => {
-  button.addEventListener("click", closeOpportunityDialog);
+  return {section, markers, previous:null};
 });
 
-document.addEventListener("keydown", (event) => {
-  if (!isOpportunityDialogOpen()) {
-    return;
-  }
-
-  if (event.key === "Escape") {
-    event.preventDefault();
-    closeOpportunityDialog();
-    return;
-  }
-
-  if (event.key !== "Tab") {
-    return;
-  }
-
-  const focusableElements = getOpportunityFocusableElements();
-
-  if (!focusableElements.length) {
-    return;
-  }
-
-  const firstElement = focusableElements[0];
-  const lastElement = focusableElements[focusableElements.length - 1];
-
-  if (event.shiftKey && document.activeElement === firstElement) {
-    event.preventDefault();
-    lastElement.focus();
-  } else if (!event.shiftKey && document.activeElement === lastElement) {
-    event.preventDefault();
-    firstElement.focus();
-  }
-});
-
-const wireProjectCard = (card) => {
-  card.setAttribute("aria-expanded", "false");
-
-  const projectTitle = card.querySelector("h3")?.textContent.trim();
-
-  if (projectTitle && card.getAttribute("aria-hidden") !== "true") {
-    card.setAttribute("aria-label", `${projectTitle}. Select to view project details.`);
-  }
-
-  const setFlipped = (shouldFlip) => {
-    card.classList.toggle("is-flipped", shouldFlip);
-    card.setAttribute("aria-expanded", String(shouldFlip));
-  };
-
-  card.addEventListener("click", (event) => {
-    if (event.target.closest("a")) {
+function updateTimelines() {
+  pendingFrame = false;
+  const readingLine = window.innerHeight * .48;
+  const offsets = journeys.map(({markers}) =>
+    markers.map(marker => readingLine - marker.getBoundingClientRect().top));
+  journeys.forEach((journey, i) => {
+    const {section, markers, previous} = journey;
+    if (reducedMotion.matches) {
+      section.classList.remove('tracking');
+      journey.previous = null;
       return;
     }
-
-    setFlipped(!card.classList.contains("is-flipped"));
-  });
-
-  card.addEventListener("keydown", (event) => {
-    if (event.target.closest("a") || (event.key !== "Enter" && event.key !== " ")) {
-      return;
-    }
-
-    event.preventDefault();
-    setFlipped(!card.classList.contains("is-flipped"));
-  });
-};
-
-projectCards.forEach(wireProjectCard);
-
-document.addEventListener("click", (event) => {
-  projectCards.forEach((card) => {
-    if (!card.contains(event.target)) {
-      card.classList.remove("is-flipped");
-      card.setAttribute("aria-expanded", "false");
-    }
-  });
-});
-
-const runProjectCarousel = () => {
-  if (!projectCarousel) {
-    return;
-  }
-
-  let pauseUntil = 0;
-  let isProjectVisible = false;
-  let lastTime = null;
-  let projectAnimationFrame = null;
-  let scrollPosition = projectCarousel.scrollLeft;
-  let loopPoint = 0;
-  const scrollSpeed = 28;
-
-  let firstClone = null;
-
-  const updateLoopPoint = () => {
-    loopPoint = firstClone ? firstClone.offsetLeft : projectCarousel.scrollWidth - projectCarousel.clientWidth;
-  };
-
-  const getCardStep = () => {
-    const firstCard = projectCarousel.querySelector(".project-card");
-    const styles = window.getComputedStyle(projectCarousel);
-    const gap = Number.parseFloat(styles.columnGap || styles.gap || "0");
-
-    return firstCard ? firstCard.getBoundingClientRect().width + gap : projectCarousel.clientWidth * 0.78;
-  };
-
-  const pauseBriefly = () => {
-    pauseUntil = Date.now() + 1300;
-  };
-
-  const scrollByProject = (direction) => {
-    pauseBriefly();
-    updateLoopPoint();
-
-    if (!reducedMotion && direction < 0 && projectCarousel.scrollLeft <= 4 && loopPoint > 0) {
-      projectCarousel.scrollLeft = Math.max(loopPoint - getCardStep(), 0);
-    }
-
-    projectCarousel.scrollBy({
-      left: getCardStep() * direction,
-      behavior: reducedMotion ? "auto" : "smooth",
-    });
-  };
-
-  projectPrev?.addEventListener("click", () => scrollByProject(-1));
-  projectNext?.addEventListener("click", () => scrollByProject(1));
-
-  if (reducedMotion) return;
-
-  projectCards.forEach((card) => {
-    const clone = card.cloneNode(true);
-    clone.setAttribute("aria-hidden", "true");
-    clone.tabIndex = -1;
-    clone.querySelectorAll("a, button").forEach((element) => {
-      element.tabIndex = -1;
-    });
-    projectCarousel.appendChild(clone);
-    wireProjectCard(clone);
-    firstClone ??= clone;
-  });
-  projectCards = Array.from(projectCarousel.querySelectorAll(".project-card"));
-
-  projectCarousel.addEventListener("pointerdown", pauseBriefly);
-  projectCarousel.addEventListener("pointerup", pauseBriefly);
-
-  updateLoopPoint();
-  window.addEventListener("resize", updateLoopPoint);
-
-  const move = (time) => {
-    projectAnimationFrame = null;
-
-    if (!isProjectVisible || document.hidden) {
-      lastTime = null;
-      return;
-    }
-
-    const isPaused =
-      projectCarousel.matches(":hover") ||
-      projectCarousel.contains(document.activeElement) ||
-      Date.now() < pauseUntil;
-
-    projectCarousel.classList.toggle("is-auto-scrolling", !isPaused);
-
-    if (lastTime === null) {
-      lastTime = time;
-    }
-
-    if (isPaused) {
-      scrollPosition = projectCarousel.scrollLeft;
-      if (loopPoint > 0 && scrollPosition >= loopPoint) {
-        scrollPosition -= loopPoint;
-        projectCarousel.scrollLeft = scrollPosition;
-      }
-    } else {
-      const delta = Math.min(time - lastTime, 48) / 1000;
-
-      scrollPosition += scrollSpeed * delta;
-
-      if (loopPoint > 0 && scrollPosition >= loopPoint) {
-        scrollPosition -= loopPoint;
-      }
-
-      projectCarousel.scrollLeft = scrollPosition;
-    }
-
-    lastTime = time;
-    projectAnimationFrame = window.requestAnimationFrame(move);
-  };
-
-  const requestProjectAnimation = () => {
-    if (projectAnimationFrame === null && isProjectVisible && !document.hidden) {
-      projectAnimationFrame = window.requestAnimationFrame(move);
-    }
-  };
-
-  if ("IntersectionObserver" in window) {
-    const projectVisibilityObserver = new IntersectionObserver(
-      ([entry]) => {
-        isProjectVisible = entry.isIntersecting;
-        requestProjectAnimation();
-      },
-      { rootMargin: "160px 0px" },
-    );
-
-    projectVisibilityObserver.observe(projectCarousel);
-  } else {
-    isProjectVisible = true;
-    requestProjectAnimation();
-  }
-
-  document.addEventListener("visibilitychange", requestProjectAnimation);
-};
-
-const runIntro = async () => {
-  const introText = typewriter.dataset.text;
-  if (reducedMotion) {
-    typewriter.textContent = introText;
-    intro.classList.add("intro--focus-ready", "intro--tagline-ready");
-    return;
-  }
-
-  typewriter.textContent = "";
-  for (const character of introText) {
-    if (intro.classList.contains("is-hidden")) return;
-    typewriter.textContent += character;
-    await wait(50);
-  }
-
-  await wait(200);
-  if (intro.classList.contains("is-hidden")) return;
-  intro.classList.add("intro--focus-ready");
-
-  await wait(250);
-  if (intro.classList.contains("is-hidden")) return;
-  intro.classList.add("intro--tagline-ready");
-  rotateFocus();
-};
-
-enterSite.addEventListener("click", revealPortfolio);
-
-const filterCertifications = () => {
-  if (!certFilter || !certCards.length) {
-    return;
-  }
-
-  const activeCategory = certFilter.value;
-  let visibleIndex = 0;
-
-  certCards.forEach((card) => {
-    const shouldShow = activeCategory === "all" || card.dataset.category === activeCategory;
-
-    card.classList.toggle("is-filter-hidden", !shouldShow);
-    card.setAttribute("aria-hidden", String(!shouldShow));
-    card.classList.remove("is-filter-refreshed");
-
-    if (!shouldShow) {
-      return;
-    }
-
-    card.style.setProperty("--filter-delay", `${Math.min(visibleIndex * 45, 240)}ms`);
-    visibleIndex += 1;
-
-    window.requestAnimationFrame(() => {
-      card.classList.add("is-filter-refreshed");
-    });
-  });
-};
-
-certFilter?.addEventListener("change", filterCertifications);
-
-const setupScrollReveals = () => {
-  if (reducedMotion) {
-    return;
-  }
-
-  const revealGroups = [
-    { selector: ".hero__media", reveal: "slide-right" },
-    { selector: ".hero__content", reveal: "fade" },
-    { selector: ".section__heading", reveal: "fade" },
-    { selector: ".section__topline .button", reveal: "slide-left" },
-    { selector: ".experience-subtitle", reveal: "fade" },
-    { selector: ".experience-carousel", reveal: "fade" },
-    { selector: ".cert-filter", reveal: "fade" },
-    { selector: ".skill-group", reveal: "zoom", stagger: 80 },
-    { selector: ".cert-card", reveal: "zoom", stagger: 65 },
-    { selector: ".project-card", reveal: "zoom", stagger: 80 },
-    { selector: ".publication-card", reveal: "zoom" },
-    { selector: ".contact__icons a", reveal: "zoom", stagger: 75 },
-    { selector: ".footer", reveal: "fade" },
-  ];
-  const revealElements = new Set();
-
-  revealGroups.forEach(({ selector, reveal, stagger = 0 }) => {
-    document.querySelectorAll(selector).forEach((element, index) => {
-      if (revealElements.has(element)) {
-        return;
-      }
-
-      element.classList.add("reveal-on-scroll");
-      element.dataset.reveal = reveal;
-      element.style.setProperty("--reveal-delay", `${Math.min(index * stagger, 420)}ms`);
-      revealElements.add(element);
-    });
-  });
-
-  const elements = Array.from(revealElements);
-
-  if (!elements.length) {
-    return;
-  }
-
-  if (!("IntersectionObserver" in window)) {
-    elements.forEach((element) => element.classList.add("is-visible"));
-    return;
-  }
-
-  const revealObserver = new IntersectionObserver(
-    (entries, observer) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) {
-          return;
-        }
-
-        entry.target.classList.add("is-visible");
-        observer.unobserve(entry.target);
-      });
-    },
-    {
-      rootMargin: "0px 0px -12% 0px",
-      threshold: 0.12,
-    },
-  );
-
-  elements.forEach((element) => revealObserver.observe(element));
-};
-
-const setupNavigation = () => {
-  const header = document.querySelector(".site-chrome");
-  const links = Array.from(document.querySelectorAll('.nav__links a[href^="#"]'));
-  const sections = links.map((link) => document.querySelector(link.hash));
-  let activeLink = null;
-  let headerHeight = 0;
-  let framePending = false;
-
-  const updateActiveSection = () => {
-    framePending = false;
-    let index = 0;
-
-    sections.forEach((section, sectionIndex) => {
-      if (section.getBoundingClientRect().top <= headerHeight + 24) {
-        index = sectionIndex;
+    const gaps = offsets[i];
+    const distance = Math.max(0, Math.min(gaps[0], gaps[0] - gaps[gaps.length - 1]));
+    section.style.setProperty('--distance', distance + 'px');
+    section.classList.add('tracking');
+    markers.forEach((marker, j) => {
+      const reached = gaps[j] >= 0;
+      marker.classList.toggle('reached', reached);
+      if (previous && reached !== (previous[j] >= 0)) {
+        marker.classList.add('arrival');
       }
     });
-
-    if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
-      index = links.length - 1;
-    }
-
-    const nextLink = links[index];
-    if (nextLink !== activeLink) {
-      activeLink?.removeAttribute("aria-current");
-      nextLink.setAttribute("aria-current", "location");
-      activeLink = nextLink;
-    }
-  };
-
-  const scheduleUpdate = () => {
-    if (!framePending) {
-      framePending = true;
-      window.requestAnimationFrame(updateActiveSection);
-    }
-  };
-
-  const measureHeader = () => {
-    headerHeight = header.getBoundingClientRect().height;
-    document.documentElement.style.setProperty("--header-height", `${headerHeight}px`);
-    scheduleUpdate();
-  };
-
-  if ("ResizeObserver" in window) {
-    new ResizeObserver(measureHeader).observe(header);
-  }
-
-  window.addEventListener("resize", measureHeader);
-  window.addEventListener("scroll", scheduleUpdate, { passive: true });
-  measureHeader();
-};
-
-setupNavigation();
-runIntro();
-rotateCareer();
-runProjectCarousel();
-setupScrollReveals();
+    journey.previous = gaps;
+  });
+}
+let pendingFrame = false;
+function scheduleTimelines() {
+  if (pendingFrame) return;
+  pendingFrame = true;
+  requestAnimationFrame(updateTimelines);
+}
+window.addEventListener('scroll', scheduleTimelines, {passive:true});
+window.addEventListener('resize', scheduleTimelines);
+window.addEventListener('pageshow', scheduleTimelines);
+reducedMotion.addEventListener('change', scheduleTimelines);
+if ('ResizeObserver' in window) new ResizeObserver(scheduleTimelines).observe(document.body);
+updateTimelines();
