@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<title>CNJ</title>
+<rect width="64" height="64" rx="13" fill="#071827"/>
+<path fill="#a8e4f5" d="M20 21Q17 17 12 17Q3 17 3 32T12 47Q17 47 20 43L17 38Q12 44 10 39Q8 32 10 25Q12 20 17 26Z"/>
+<path fill="#f1f8fa" d="M22 47V17H28L36 34V17H42V47H36L28 30V47Z"/>
+<path fill="#a8e4f5" d="M46 17H61V37Q61 47 52 47Q46 47 43 42L47 38Q54 45 54 36V23H46Z"/>
+</svg>

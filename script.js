@@ -256,3 +256,25 @@ if ('IntersectionObserver' in window) new IntersectionObserver(([entry])=>{
   syncLogos();
 }).observe(organizations);
 syncLogos();
+
+const resumePreview = document.getElementById('resume-preview');
+document.getElementById('resume-open').addEventListener('click',event=>{
+  if(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !resumePreview.showModal) return;
+  event.preventDefault();
+  for(const img of resumePreview.querySelectorAll('[data-page]')){
+    img.src=img.dataset.page;
+    img.removeAttribute('data-page');
+  }
+  resumePreview.showModal();
+  resumePreview.querySelector('.resume-pages').scrollTop=0;
+});
+resumePreview.addEventListener('click',event=>{
+  if(event.target!==resumePreview) return;
+  const rect=resumePreview.getBoundingClientRect();
+  if(event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom) resumePreview.close();
+});
+const topLink=document.querySelector('.to-top');
+function syncTopLink(){topLink.hidden=window.scrollY<window.innerHeight*.55;}
+window.addEventListener('scroll',syncTopLink,{passive:true});
+window.addEventListener('resize',syncTopLink);
+syncTopLink();
