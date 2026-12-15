@@ -261,12 +261,12 @@ const resumePreview = document.getElementById('resume-preview');
 document.getElementById('resume-open').addEventListener('click',event=>{
   if(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !resumePreview.showModal) return;
   event.preventDefault();
-  for(const img of resumePreview.querySelectorAll('[data-page]')){
-    img.src=img.dataset.page;
-    img.removeAttribute('data-page');
+  if (navigator.pdfViewerEnabled === false) {
+    window.location.assign(event.currentTarget.href);
+    return;
   }
+  resumePreview.querySelector('iframe').src = event.currentTarget.href;
   resumePreview.showModal();
-  resumePreview.querySelector('.resume-pages').scrollTop=0;
 });
 resumePreview.addEventListener('click',event=>{
   if(event.target!==resumePreview) return;
