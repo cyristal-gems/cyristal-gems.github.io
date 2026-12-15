@@ -1,10 +1,11 @@
 'use strict';
-const toggle=document.querySelector('.menu-toggle'),nav=document.querySelector('#nav-links');
-const mobile=matchMedia('(max-width: 720px)');
-function syncMenu(){toggle.hidden=!mobile.matches;toggle.setAttribute('aria-expanded','false');nav.dataset.collapsed=String(mobile.matches);}
-syncMenu();mobile.addEventListener('change',syncMenu);
-toggle.addEventListener('click',()=>{const open=toggle.getAttribute('aria-expanded')==='true';toggle.setAttribute('aria-expanded',String(!open));nav.dataset.collapsed=String(open);});
-nav.addEventListener('click',e=>{if(e.target.closest('a')&&mobile.matches)syncMenu();});
+document.querySelector('.brand').addEventListener('click', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  history.scrollRestoration = 'manual';
+  if (location.hash) history.replaceState(history.state, '', location.href.split('#')[0]);
+  location.reload();
+});
 const filter=document.querySelector('#certFilter'),cards=[...document.querySelectorAll('.cert-card')],count=document.querySelector('#certCount');
 filter.addEventListener('change',()=>{let visible=0;cards.forEach(c=>{c.hidden=filter.value!=='all'&&c.dataset.category!==filter.value;if(!c.hidden)visible++;});count.textContent=`${visible} credential${visible===1?'':'s'}`;});
 const modal=document.querySelector('#opportunityModal'),opener=document.querySelector('#opportunityButton');
@@ -26,7 +27,7 @@ reducedMotion.addEventListener('change',event=>{paused=event.matches;syncMotion(
 syncMotion();
 
 // Keep image errors contained while preserving the working live-site link.
-document.querySelectorAll('.site-preview img').forEach(img=>{img.addEventListener('error',()=>{img.hidden=true;const preview=img.closest('.site-preview');preview.querySelector('.preview-fallback').hidden=false;preview.classList.add('preview-unavailable');});});
+document.querySelectorAll('.site-preview img').forEach(img=>{img.addEventListener('error',()=>{img.hidden=true;const preview=img.closest('.site-preview');preview.querySelector('.preview-fallback').hidden=false;});});
 
 // Track the reading position independently on each timeline.
 const journeys = Array.from(document.querySelectorAll('.journey'), section => {
@@ -75,3 +76,183 @@ window.addEventListener('pageshow', scheduleTimelines);
 reducedMotion.addEventListener('change', scheduleTimelines);
 if ('ResizeObserver' in window) new ResizeObserver(scheduleTimelines).observe(document.body);
 updateTimelines();
+
+// Native scrolling also supports touch, trackpads and keyboard focus.
+const rail = document.querySelector('#project-list');
+const area = document.querySelector('#projects');
+let stopped = reducedMotion.matches, hovering = false, touching = false;
+let inView = true;
+let frame = 0, lastTime = null, position = 0, lastWritten = 0, stride = 0;
+function measureRail(){
+  stride = rail.children[1].getBoundingClientRect().left - rail.children[0].getBoundingClientRect().left;
+}
+function glide(now){
+  frame = requestAnimationFrame(glide);
+  if(now < manualUntil){ lastTime=null; return; }
+  if(lastTime === null || rail.scrollLeft !== lastWritten) position = rail.scrollLeft;
+  const elapsed = lastTime === null ? 0 : Math.min(60, now-lastTime);
+  lastTime = now;
+  if(!stride || rail.scrollWidth <= rail.clientWidth) return;
+  position += elapsed * 0.045;
+  // Reuse each fully departed card, keeping the same five interactive items.
+  while(position >= stride){
+    rail.append(rail.firstElementChild);
+    position -= stride;
+  }
+  rail.scrollLeft = position;
+  lastWritten = rail.scrollLeft;
+}
+function scheduleRail(){
+  cancelAnimationFrame(frame);
+  lastTime = null;
+  if(!inView || stopped || hovering || touching || document.hidden || modal.open ||
+      area.querySelector('.flipped, :focus-visible')) return;
+  frame = requestAnimationFrame(glide);
+}
+let manualUntil = 0;
+function moveRail(direction){
+  manualUntil = performance.now() + 800;
+  measureRail();
+  let left = rail.scrollLeft;
+  if(direction < 0 && left < stride){
+    rail.prepend(rail.lastElementChild);
+    rail.scrollLeft = left + stride;
+    left = rail.scrollLeft;
+  } else if(direction > 0 && left + stride > rail.scrollWidth - rail.clientWidth && left >= stride){
+    rail.append(rail.firstElementChild);
+    rail.scrollLeft = left - stride;
+    left = rail.scrollLeft;
+  }
+  rail.scrollTo({left:left+direction*stride,behavior:reducedMotion.matches?'instant':'smooth'});
+  scheduleRail();
+}
+measureRail();
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry])=>{
+    inView = entry.isIntersecting;
+    scheduleRail();
+  }).observe(rail);
+}
+window.addEventListener('resize',measureRail);
+if('ResizeObserver' in window) new ResizeObserver(measureRail).observe(rail.firstElementChild);
+rail.addEventListener('keydown',event=>{
+  if(event.target!==rail) return;
+  if(event.key==='ArrowLeft' || event.key==='ArrowRight'){
+    event.preventDefault();
+    moveRail(event.key==='ArrowLeft' ? -1 : 1);
+  } else if(event.key===' ' && !event.repeat){
+    event.preventDefault();
+    stopped=!stopped;
+    scheduleRail();
+  }
+});
+const carousel = rail.closest('.project-carousel');
+carousel.querySelector('.left').onclick = () => moveRail(-1);
+carousel.querySelector('.right').onclick = () => moveRail(1);
+carousel.onpointerenter = e => {if(e.pointerType !== 'touch'){hovering=true; scheduleRail();}};
+carousel.onpointerleave = () => {hovering=false; scheduleRail();};
+area.addEventListener('touchstart',()=>{touching=true; scheduleRail();},{passive:true});
+for(const type of ['touchend','touchcancel']) area.addEventListener(type,()=>{touching=false; scheduleRail();});
+area.addEventListener('focusin',scheduleRail);
+area.addEventListener('focusout',()=>requestAnimationFrame(scheduleRail));
+document.addEventListener('visibilitychange',scheduleRail);
+modal.addEventListener('close',scheduleRail);
+opener.addEventListener('click',scheduleRail);
+reducedMotion.addEventListener('change',e=>{stopped=e.matches; scheduleRail();});
+for(const front of rail.querySelectorAll('.open-project')){
+  const back = document.getElementById(front.getAttribute('aria-controls'));
+  const card = front.closest('.project-card');
+  const description = back.querySelector('.synopsis');
+  function flip(open){
+    card.classList.toggle('flipped',open);
+    front.setAttribute('aria-expanded',String(open));
+    back.inert=!open;
+    front.inert=open;
+    back.setAttribute('aria-hidden',String(!open));
+    if(open) back.querySelector('.synopsis').scrollTop=0;
+    (open?description:front).focus({preventScroll:true});
+    const box=card.getBoundingClientRect(), bounds=rail.getBoundingClientRect();
+    if(box.right>bounds.right || box.left<bounds.left) rail.scrollBy({left:box.left-bounds.left,behavior:reducedMotion.matches?'instant':'smooth'});
+    scheduleRail();
+  }
+  front.onclick=()=>flip(true);
+  back.querySelector('.flip-icon').onclick=()=>flip(false);
+  back.onclick=e=>{
+    if(!e.target.closest('a,button') && !window.getSelection()?.toString()) flip(false);
+  };
+  back.onkeydown=e=>{if(e.key==='Escape' || (e.key==='Enter' && e.target===description)) flip(false);};
+}
+scheduleRail();
+
+const navBar = document.getElementById('nav-links');
+function updateEdges(){
+  navBar.classList.toggle('has-left',navBar.scrollLeft>1);
+  navBar.classList.toggle('has-right',navBar.scrollWidth-navBar.clientWidth-navBar.scrollLeft>1);
+}
+navBar.addEventListener('scroll',updateEdges,{passive:true});
+window.addEventListener('resize',updateEdges);
+updateEdges();
+const tabs = [...navBar.querySelectorAll('a')];
+const targets = tabs.map(link=>document.querySelector(link.hash))
+  .sort((a,b)=>a.offsetTop-b.offsetTop);
+const header = document.querySelector('.site-header');
+function highlightSection(){
+  const nearEnd = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 3;
+  const current = targets.filter(el=>el.getBoundingClientRect().top <= header.offsetHeight + 70).pop();
+  const id = nearEnd ? 'contact' : current?.id || 'about';
+  for(const tab of tabs){
+    if(tab.hash !== '#'+id) tab.removeAttribute('aria-current');
+    else if(!tab.hasAttribute('aria-current')){
+      tab.setAttribute('aria-current','location');
+      const bar = tab.parentElement;
+      if(bar.scrollWidth>bar.clientWidth) bar.scrollLeft += tab.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth-tab.offsetWidth)/2;
+    }
+  }
+}
+window.addEventListener('scroll',highlightSection,{passive:true});
+window.addEventListener('resize',highlightSection);
+highlightSection();
+
+// Keep one row of organizations. Only move when the five logos do not fit.
+const organizations = document.querySelector('.org-grid');
+let logoFrame = 0, logoTime = null, logoOffset = 0, logoLast = 0;
+let logoHover = false, logoTouch = false, logoVisible = true;
+function tickLogos(now) {
+  logoFrame = requestAnimationFrame(tickLogos);
+  if (logoTime === null || organizations.scrollLeft !== logoLast) logoOffset = organizations.scrollLeft;
+  logoOffset += Math.min(60, now - (logoTime ?? now)) * .023;
+  logoTime = now;
+  const first = organizations.firstElementChild;
+  const step = organizations.children[1].getBoundingClientRect().left - first.getBoundingClientRect().left;
+  if (step > 0 && logoOffset >= step) {
+    organizations.append(first);
+    logoOffset -= step;
+  }
+  organizations.scrollLeft = logoOffset;
+  logoLast = organizations.scrollLeft;
+}
+function syncLogos(){
+  cancelAnimationFrame(logoFrame);
+  logoTime = null;
+  const available = organizations.clientWidth;
+  const gap = parseFloat(getComputedStyle(organizations).columnGap);
+  const moving = available < 5 * 128 + 4 * gap && !reducedMotion.matches;
+  organizations.classList.toggle('rolling',moving);
+  if (moving && logoVisible && !document.hidden && !logoHover && !logoTouch &&
+      !organizations.matches(':focus-visible') && !modal.open) logoFrame=requestAnimationFrame(tickLogos);
+}
+organizations.addEventListener('pointerenter',e=>{logoHover=e.pointerType!=='touch';syncLogos();});
+organizations.addEventListener('pointerleave',()=>{logoHover=false;syncLogos();});
+organizations.addEventListener('touchstart',()=>{logoTouch=true;syncLogos();},{passive:true});
+for(const type of ['touchend','touchcancel']) organizations.addEventListener(type,()=>{logoTouch=false;syncLogos();});
+for(const type of ['focus','blur']) organizations.addEventListener(type,syncLogos);
+window.addEventListener('resize',syncLogos);
+document.addEventListener('visibilitychange',syncLogos);
+reducedMotion.addEventListener('change',syncLogos);
+opener.addEventListener('click',syncLogos);
+modal.addEventListener('close',syncLogos);
+if ('IntersectionObserver' in window) new IntersectionObserver(([entry])=>{
+  logoVisible=entry.isIntersecting;
+  syncLogos();
+}).observe(organizations);
+syncLogos();
