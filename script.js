@@ -257,22 +257,6 @@ if ('IntersectionObserver' in window) new IntersectionObserver(([entry])=>{
 }).observe(organizations);
 syncLogos();
 
-const resumePreview = document.getElementById('resume-preview');
-document.getElementById('resume-open').addEventListener('click',event=>{
-  if(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !resumePreview.showModal) return;
-  event.preventDefault();
-  if (navigator.pdfViewerEnabled === false) {
-    window.location.assign(event.currentTarget.href);
-    return;
-  }
-  resumePreview.querySelector('iframe').src = event.currentTarget.href;
-  resumePreview.showModal();
-});
-resumePreview.addEventListener('click',event=>{
-  if(event.target!==resumePreview) return;
-  const rect=resumePreview.getBoundingClientRect();
-  if(event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom) resumePreview.close();
-});
 const topLink=document.querySelector('.to-top');
 function syncTopLink(){topLink.hidden=window.scrollY<window.innerHeight*.55;}
 window.addEventListener('scroll',syncTopLink,{passive:true});
