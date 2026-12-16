@@ -111,7 +111,9 @@ footer { max-width:var(--width); margin:auto; padding:24px 32px 30px; border-top
 dialog { width:min(92vw,600px); max-height:90vh; overflow:auto; background:#050505; color:var(--ink); border:1px solid #477988; padding:30px }
 dialog::backdrop { background:#000c; backdrop-filter:blur(5px) }
 .dialog-top { display:flex; align-items:center; justify-content:space-between }
-.close-dialog { font-size:2rem; background:transparent; color:var(--ink); border:0; padding:0 0 0 18px; line-height:1 }
+.close-dialog { display:grid; place-items:center; width:44px; height:44px; background:transparent; color:var(--ink); border:0; border-radius:50%; padding:0; appearance:none }
+.close-dialog:hover { color:var(--accent); background:#102536 }
+.close-dialog:focus-visible { outline-offset:-2px }
 dialog h2 { font-size:2.5rem; margin:20px 0 25px }
 .opportunity-grid { display:grid; grid-template-columns:1fr 1fr; gap:15px; margin:0 }
 .opportunity-grid>div { border:1px solid var(--line); padding:18px; background:#081319 }
