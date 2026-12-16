@@ -9,8 +9,8 @@ document.querySelector('.brand').addEventListener('click', event => {
 const filter=document.querySelector('#certFilter'),cards=[...document.querySelectorAll('.cert-card')],count=document.querySelector('#certCount');
 filter.addEventListener('change',()=>{let visible=0;cards.forEach(c=>{c.hidden=filter.value!=='all'&&c.dataset.category!==filter.value;if(!c.hidden)visible++;});count.textContent=`${visible} credential${visible===1?'':'s'}`;});
 const modal=document.querySelector('#opportunityModal'),opener=document.querySelector('#opportunityButton');
-opener.addEventListener('click',()=>{modal.showModal();opener.setAttribute('aria-expanded','true');document.body.classList.add('dialog-open');});
-modal.addEventListener('close',()=>{document.body.classList.remove('dialog-open');opener.setAttribute('aria-expanded','false');opener.focus();});
+opener.addEventListener('click',()=>{modal.showModal();opener.setAttribute('aria-expanded','true');});
+modal.addEventListener('close',()=>{opener.setAttribute('aria-expanded','false');opener.focus();});
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();}});
 document.querySelector('#year').textContent=new Date().getFullYear();
 
@@ -19,11 +19,11 @@ document.querySelectorAll('.ticker-track').forEach(track=>{const clone=track.fir
 const headlines=[...document.querySelectorAll('.rotating-line')];
 const slideButtons=[...document.querySelectorAll('.rotation-dot')];
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-let currentHeadline=0,paused=reducedMotion.matches,headlineTimer;
+let currentHeadline=0,headlineTimer;
 function showHeadline(index){currentHeadline=index;headlines.forEach((line,i)=>line.classList.toggle('is-active',i===index));slideButtons.forEach((button,i)=>{button.classList.toggle('active',i===index);button.setAttribute('aria-pressed',String(i===index));});}
-function syncMotion(){clearInterval(headlineTimer);document.body.classList.toggle('motion-paused',paused);if(!paused)headlineTimer=setInterval(()=>showHeadline((currentHeadline+1)%headlines.length),6500);}
+function syncMotion(){clearInterval(headlineTimer);if(!reducedMotion.matches)headlineTimer=setInterval(()=>showHeadline((currentHeadline+1)%headlines.length),6500);}
 slideButtons.forEach((button,i)=>button.addEventListener('click',()=>{showHeadline(i);syncMotion();}));
-reducedMotion.addEventListener('change',event=>{paused=event.matches;syncMotion();});
+reducedMotion.addEventListener('change',syncMotion);
 syncMotion();
 
 // Keep image errors contained while preserving the working live-site link.
