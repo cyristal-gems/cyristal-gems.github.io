@@ -229,7 +229,19 @@ to { box-shadow:0 0 0 13px transparent }
 .journey .concentrations { margin-top:5px }
 .study .degree { color:var(--accent) }
 .study .degree .major-note { font-weight:400 }
-.study .majors, .study .training-focus { color:#fff }
+.study .majors, .study .program-row { color:#fff }
+.study .program-row, .study .stop-title {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:baseline;
+  column-gap:16px;
+  max-width:none;
+}
+.study time { font:italic .8rem/1.5 var(--sans); color:var(--tone); white-space:nowrap }
+@media(max-width:720px){
+  .study .stop-title, .study .program-row { grid-template-columns:1fr; row-gap:2px }
+  .study .program-row + .program-row { margin-top:8px }
+}
 .study .concentrations { font-size:.88rem; color:var(--muted); font-style:italic }
 .availability { background:#08202a; color:#effcff; border-color:#98e6ff; box-shadow:0 0 9px #69daff55,0 0 25px #50ccff38,inset 0 0 12px #64dfff17 }
 .availability .status-dot { background:#d9faff; box-shadow:0 0 5px #a8e4f5,0 0 11px #54d7ff,0 0 17px #35cfff }
